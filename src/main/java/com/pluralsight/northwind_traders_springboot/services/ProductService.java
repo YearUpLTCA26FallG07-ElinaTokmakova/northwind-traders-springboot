@@ -8,9 +8,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-@Service
+@Service // @Service: Tells Spring to manage this class as a bean. Without it, Spring won't know it exists.
 public class ProductService {
-    private ProductRepository productRepository;
+
+    private final ProductRepository productRepository;
 
     public ProductService(ProductRepository productRepository) {
         this.productRepository = productRepository;
@@ -26,12 +27,15 @@ public class ProductService {
 
     /**
      * Finds product by id
-     * Throws exception with a message if id is not found
-     * @return one product with prompted id
+     * Optional<Product> get might not find anything. Instead
+     * of returning null, Spring returns an Optional. It forces you to
+     * handle the "not found" case explicitly.
+     * @return one product with prompted id or exception message
       */
-    public Product getProductById(Long id) {
-        return productRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Product not found with id: " + id));
+    public Optional<Product> getProductById(Long id) {
+        return productRepository.findById(id);
+//                // Runtime exception gets 500 internal server error
+//                .orElseThrow(() -> new RuntimeException("Product not found with id: " + id));
     }
 
     /**
@@ -44,23 +48,50 @@ public class ProductService {
 
     /**
      * Finds existing product by id and updates other fields
-     * @return updated product
+     * @param id product id
+     * @param updatedProduct product with new fields
+     * @return updated optional product or null if not found
      */
-    public Product updateProduct(Long id, Product updatedProduct) {
-        Product existing = getProductById(id);
+    public Optional<Product> updateProduct(Long id, Product updatedProduct) {
+        return productRepository.findById(id)
 
-            existing.setName(updatedProduct.getName());
-            existing.setCategory(updatedProduct.getCategory());
-            existing.setPrice(updatedProduct.getPrice());
-
-            return productRepository.save(existing);
+                // Calls lambda only if a Product was found
+                // If the Optional is empty, the lambda is skipped and Optional.empty() is returned automatically
+                        .map(existing -> {
+                            if(updatedProduct.getName() != null) {
+                                existing.setName(updatedProduct.getName());
+                            }
+                            if(updatedProduct.getCategory() != null) {
+                                existing.setCategory(updatedProduct.getCategory());
+                            }
+                            if(updatedProduct.getPrice() != null) {
+                                existing.setPrice(updatedProduct.getPrice());
+                            }
+                            return productRepository.save(existing);
+                        });
     }
 
     /**
-     * Finds existing product by id and deletes it
-     * @param id
+     * Find existing product by id and deletes it
+     * @param id product id
      */
     public void deleteProduct(Long id) {
         productRepository.deleteById(id);
+    }
+
+    /**
+     * Find products by id
+     * @return list of products
+     */
+    public List<Product> getProductsByName(String name) {
+        return productRepository.findByNameContainingIgnoreCase(name);
+    }
+
+    /**
+     * Find products by id
+     * @return list of products
+     */
+    public List<Product> getProductsByCategory(String category) {
+        return productRepository.findByCategoryIgnoreCase(category);
     }
 }
